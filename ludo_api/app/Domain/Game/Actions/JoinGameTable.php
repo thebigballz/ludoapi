@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Domain\Game\Actions;
+
+use App\Domain\Game\Exceptions\GameAlreadyStartedException;
+use App\Domain\Game\Exceptions\TableFullException;
+use App\Domain\Wallet\Actions\HoldEscrow;
+use App\Domain\Wallet\Exceptions\InsufficientBalanceException;
+use App\Models\Game;
+use App\Models\GamePlayer;
+use App\Models\User;
+use App\Services\FirebaseService;
+use Illuminate\Support\Facades\DB;
+
+class JoinGameTable
+{
+    public function __construct(
+        private readonly HoldEscrow $holdEscrow,
+        private readonly StartGame $startGame,
+        private readonly FirebaseService $firebaseService,
+    ) {}
+
+    /**
+     * @throws GameAlreadyStartedException
+     * @throws TableFullException
+     * @throws InsufficientBalanceException
+     */
+    public function execute(Game $game, User $user): GamePlayer
+    {
+        return DB::transaction(function () use ($game, $user) {
+            // Serialize join requests for this game. Other join requests
+            // must wait until this transaction completes.
+            $lockedGame = Game::query()
+                ->whereKey($game->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Check existing membership before checking whether the table
+            // is full. A returning player must not be treated as a new one.
+            $existingPlayer = $lockedGame->players()
+                ->where('user_id', $user->id)
+                ->first();
+
+            if ($existingPlayer) {
+                // Repair Firebase membership if the earlier write failed
+                // or the player's Firebase records are missing.
+                $this->firebaseService->ensurePlayerInRoom(
+                    $lockedGame->firebase_room_id,
+                    $user->id,
+                    $user->name,
+                    $existingPlayer->color,
+                );
+
+                return $existingPlayer;
+            }
+
+            if ($lockedGame->status !== 'waiting') {
+                throw new GameAlreadyStartedException();
+            }
+
+            if ($lockedGame->isFull()) {
+                throw new TableFullException();
+            }
+
+            $takenColors = $lockedGame->players()
+                ->pluck('color')
+                ->toArray();
+
+            $allColors = ['red', 'green', 'yellow', 'blue'];
+
+            $color = collect($allColors)
+                ->diff($takenColors)
+                ->first();
+
+            if ($color === null) {
+                throw new TableFullException();
+            }
+
+            $player = GamePlayer::create([
+                'game_id' => $lockedGame->id,
+                'user_id' => $user->id,
+                'color' => $color,
+                'pawn_positions' => [-1, -1, -1, -1],
+            ]);
+
+            $this->holdEscrow->execute(
+                $user->wallet,
+                $lockedGame
+            );
+
+            // Sync Firebase before the client opens its room listener.
+            $this->firebaseService->addPlayerToRoom(
+                $lockedGame->firebase_room_id,
+                $user->id,
+                $user->name,
+                $color,
+            );
+
+            $lockedGame->refresh();
+
+            if ($lockedGame->isFull()) {
+                $this->startGame->execute($lockedGame);
+            }
+
+            return $player;
+        }, 3);
+    }
+}
