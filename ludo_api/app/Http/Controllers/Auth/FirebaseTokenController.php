@@ -13,9 +13,13 @@ class FirebaseTokenController extends Controller
 
     public function __invoke(Request $request): JsonResponse
     {
-        $uid = (string) $request->user()->id;
+        $user = $request->user();
+        $laravelUserId = (int) $user->id;
 
-        $customToken = $this->auth->createCustomToken($uid);
+        $customToken = $this->auth->createCustomToken(
+            uid: (string) $laravelUserId,
+            claims: ['laravel_user_id' => $laravelUserId],
+        );
 
         return response()->json([
             'firebase_token' => $customToken->toString(),

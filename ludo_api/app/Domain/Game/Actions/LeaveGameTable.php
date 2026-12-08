@@ -22,16 +22,21 @@ class LeaveGameTable
      */
     public function execute(Game $game, User $user): void
     {
-        // Can only leave a waiting game
-        if ($game->status !== 'waiting') {
-            throw new InvalidGameStateException(
-                'Cannot leave a game that has already started.'
-            );
-        }
-
         DB::transaction(function () use ($game, $user) {
+            // Lock the game row first so status can't change underneath us
+            $lockedGame = Game::whereKey($game->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Can only leave a waiting game
+            if ($lockedGame->status !== 'waiting') {
+                throw new InvalidGameStateException(
+                    'Cannot leave a game that has already started.'
+                );
+            }
+
             // Refund only this player's escrow
-            $escrow = GameEscrow::where('game_id', $game->id)
+            $escrow = GameEscrow::where('game_id', $lockedGame->id)
                 ->where('wallet_id', $user->wallet->id)
                 ->where('status', 'held')
                 ->first();
@@ -44,19 +49,19 @@ class LeaveGameTable
                         type:        'refund',
                         amount:      $escrow->amount,
                         reference:   'leave_refund_' . $escrow->id . '_' . uniqid(),
-                        description: "Refund for leaving game #{$game->id}",
+                        description: "Refund for leaving game #{$lockedGame->id}",
                     )
                 );
             }
 
             // Remove player from game
-            $game->players()->where('user_id', $user->id)->delete();
+            $lockedGame->players()->where('user_id', $user->id)->delete();
 
             // Remove from Firebase room
             $this->firebaseService->removePlayerFromRoom(
-                $game->firebase_room_id,
+                $lockedGame->firebase_room_id,
                 $user->id
-            );   
+            );
         });
     }
 }

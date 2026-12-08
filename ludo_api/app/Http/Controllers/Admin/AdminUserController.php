@@ -44,6 +44,10 @@ class AdminUserController extends Controller
 
     public function toggleBan(User $user): JsonResponse
     {
+        if ($user->is_admin) {
+            return response()->json(['message' => 'Cannot ban another admin.'], 422);
+        }
+
         $user->update(['is_banned' => ! $user->is_banned]);
 
         return response()->json([
