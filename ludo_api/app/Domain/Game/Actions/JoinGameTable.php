@@ -11,6 +11,7 @@ use App\Models\GamePlayer;
 use App\Models\User;
 use App\Services\FirebaseService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class JoinGameTable
 {
@@ -65,6 +66,8 @@ class JoinGameTable
             $takenColors = $lockedGame->players()
                 ->pluck('color')
                 ->toArray();
+
+            Log::info("JoinGameTable: game {$lockedGame->id}, user {$user->id}, takenColors: " . implode(',', $takenColors));
 
             $allColors = ['red', 'green', 'yellow', 'blue'];
 
