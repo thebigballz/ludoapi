@@ -15,7 +15,7 @@ class CreateGameTable
     {
         $stakeAmount = $dto->stakeAmount;
         $platformFee = round(
-            $stakeAmount * config('ludo.players_per_game') * (config('ludo.platform_fee_percent') / 100),
+            $stakeAmount * $dto->maxPlayers * (config('ludo.platform_fee_percent') / 100),
             2
         );
 
@@ -26,9 +26,17 @@ class CreateGameTable
             'status'           => 'waiting',
             'stake_amount'     => $stakeAmount,
             'platform_fee'     => $platformFee,
+            'min_players'      => $dto->minPlayers,
+            'max_players'      => $dto->maxPlayers,
         ]);
 
-        $this->firebaseService->createRoom($game->id, $roomId, $stakeAmount);
+        $this->firebaseService->createRoom(
+            $game->id,
+            $roomId,
+            $stakeAmount,
+            $dto->minPlayers,
+            $dto->maxPlayers,
+        );
 
         return $game;
     }

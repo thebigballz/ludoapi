@@ -14,7 +14,8 @@ class StartGame
     ) {}
 
     /**
-     * Start a full game and establish its authoritative initial state.
+     * Start a game when either all slots are filled or the minimum player count
+     * is reached and the waiting timer has elapsed.
      *
      * @throws InvalidGameStateException
      */
@@ -31,12 +32,6 @@ class StartGame
                 );
             }
 
-            if (! $game->isFull()) {
-                throw new InvalidGameStateException(
-                    'Game cannot start until all player slots are filled.'
-                );
-            }
-
             $players = $game->players()
                 ->orderBy('id')
                 ->get();
@@ -47,15 +42,36 @@ class StartGame
                 );
             }
 
+            $minPlayers = $game->minPlayers();
+            if ($players->count() < $minPlayers) {
+                throw new InvalidGameStateException(
+                    "At least {$minPlayers} players are required to start the game."
+                );
+            }
+
+            if ($players->count() < $game->maxPlayers()) {
+                if ($game->can_start_at === null || now()->lt($game->can_start_at)) {
+                    throw new InvalidGameStateException(
+                        'Waiting for more players until the start timer expires.'
+                    );
+                }
+            }
+
             $firstPlayer = $players->random();
+            $platformFee = round(
+                (float) $game->stake_amount * $players->count() * (config('ludo.platform_fee_percent') / 100),
+                2
+            );
 
             $game->update([
                 'status'               => 'active',
+                'platform_fee'         => $platformFee,
                 'current_turn_user_id' => $firstPlayer->user_id,
                 'turn_number'          => 1,
                 'phase'                => 'rolling',
                 'dice_roll'            => null,
                 'state_version'        => 1,
+                'can_start_at'         => null,
                 'started_at'           => now(),
             ]);
 

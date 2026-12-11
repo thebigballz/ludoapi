@@ -7,6 +7,7 @@ use App\Domain\Game\Exceptions\TableFullException;
 use App\Domain\Wallet\Actions\HoldEscrow;
 use App\Domain\Wallet\Exceptions\InsufficientBalanceException;
 use App\Models\Game;
+use App\Models\GameEscrow;
 use App\Models\GamePlayer;
 use App\Models\User;
 use App\Services\FirebaseService;
@@ -36,6 +37,8 @@ class JoinGameTable
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $wallet = $user->wallet()->lockForUpdate()->first();
+
             // Check existing membership before checking whether the table
             // is full. A returning player must not be treated as a new one.
             $existingPlayer = $lockedGame->players()
@@ -43,8 +46,23 @@ class JoinGameTable
                 ->first();
 
             if ($existingPlayer) {
+                if ((float) $lockedGame->stake_amount > 0) {
+                    $hasHeldEscrow = $wallet !== null && GameEscrow::where('game_id', $lockedGame->id)
+                        ->where('wallet_id', $wallet->id)
+                        ->where('status', 'held')
+                        ->exists();
+
+                    if (! $hasHeldEscrow) {
+                        if ($wallet === null) {
+                            throw new InsufficientBalanceException();
+                        }
+
+                        $this->holdEscrow->execute($wallet, $lockedGame);
+                    }
+                }
+
                 // Repair Firebase membership if the earlier write failed
-                // or the player's Firebase records are missing.
+                // or the player's Firebase records are missing/stale.
                 $this->firebaseService->ensurePlayerInRoom(
                     $lockedGame->firebase_room_id,
                     $user->id,
@@ -79,17 +97,22 @@ class JoinGameTable
                 throw new TableFullException();
             }
 
+            // Hold escrow BEFORE inserting the player row so a failed balance check
+            // can never leave a GamePlayer record behind.
+            if ((float) $lockedGame->stake_amount > 0) {
+                if ($wallet === null) {
+                    throw new InsufficientBalanceException();
+                }
+
+                $this->holdEscrow->execute($wallet, $lockedGame);
+            }
+
             $player = GamePlayer::create([
-                'game_id' => $lockedGame->id,
-                'user_id' => $user->id,
-                'color' => $color,
+                'game_id'        => $lockedGame->id,
+                'user_id'        => $user->id,
+                'color'          => $color,
                 'pawn_positions' => [-1, -1, -1, -1],
             ]);
-
-            $this->holdEscrow->execute(
-                $user->wallet,
-                $lockedGame
-            );
 
             // Sync Firebase before the client opens its room listener.
             $this->firebaseService->addPlayerToRoom(
@@ -103,6 +126,13 @@ class JoinGameTable
 
             if ($lockedGame->isFull()) {
                 $this->startGame->execute($lockedGame);
+            } elseif ($lockedGame->hasEnoughPlayersToStart() && $lockedGame->can_start_at === null) {
+                $canStartAt = now()->addSeconds((int) config('ludo.start_wait_seconds', 60));
+                $lockedGame->update(['can_start_at' => $canStartAt]);
+                $this->firebaseService->setCanStartAt(
+                    $lockedGame->firebase_room_id,
+                    $canStartAt->getTimestampMs(),
+                );
             }
 
             return $player;

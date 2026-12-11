@@ -9,6 +9,7 @@ use App\Domain\Game\Actions\LeaveGameTable;
 use App\Domain\Game\Actions\MovePawn;
 use App\Domain\Game\Actions\RollDice;
 use App\Domain\Game\Actions\SkipTurn;
+use App\Domain\Game\Actions\StartGame;
 use App\Domain\Game\DTOs\CreateTableDTO;
 use App\Domain\Game\Exceptions\GameAlreadyStartedException;
 use App\Domain\Game\Exceptions\InvalidGameStateException;
@@ -33,6 +34,7 @@ class GameTableController extends Controller
         private readonly RollDice         $rollDice,
         private readonly MovePawn         $movePawn,
         private readonly SkipTurn         $skipTurn,
+        private readonly StartGame        $startGame,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -100,6 +102,28 @@ class GameTableController extends Controller
         }
 
         return response()->json(['message' => 'Game cancelled and stakes refunded.']);
+    }
+
+    public function start(Request $request, Game $game): JsonResponse
+    {
+        if (! $game->hasPlayer($request->user()->id)) {
+            return response()->json([
+                'message' => 'You are not a player in this game.',
+            ], 422);
+        }
+
+        try {
+            $startedGame = $this->startGame->execute($game);
+        } catch (InvalidGameStateException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Game started successfully.',
+            'game'    => new GameResource($startedGame),
+        ]);
     }
 
     public function roll(Request $request, Game $game): JsonResponse

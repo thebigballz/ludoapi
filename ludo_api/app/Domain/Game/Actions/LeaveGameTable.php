@@ -3,7 +3,9 @@
 namespace App\Domain\Game\Actions;
 
 use App\Domain\Game\Exceptions\InvalidGameStateException;
+use App\Domain\Wallet\Actions\CreditWallet;
 use App\Domain\Wallet\Actions\RefundEscrow;
+use App\Domain\Wallet\DTOs\TransactionDTO;
 use App\Models\Game;
 use App\Models\GameEscrow;
 use App\Models\User;
@@ -36,22 +38,24 @@ class LeaveGameTable
             }
 
             // Refund only this player's escrow
-            $escrow = GameEscrow::where('game_id', $lockedGame->id)
-                ->where('wallet_id', $user->wallet->id)
-                ->where('status', 'held')
-                ->first();
+            if ($user->wallet) {
+                $escrow = GameEscrow::where('game_id', $lockedGame->id)
+                    ->where('wallet_id', $user->wallet->id)
+                    ->where('status', 'held')
+                    ->first();
 
-            if ($escrow) {
-                $escrow->update(['status' => 'refunded']);
-                app(\App\Domain\Wallet\Actions\CreditWallet::class)->execute(
-                    new \App\Domain\Wallet\DTOs\TransactionDTO(
-                        wallet:      $user->wallet,
-                        type:        'refund',
-                        amount:      $escrow->amount,
-                        reference:   'leave_refund_' . $escrow->id . '_' . uniqid(),
-                        description: "Refund for leaving game #{$lockedGame->id}",
-                    )
-                );
+                if ($escrow) {
+                    $escrow->update(['status' => 'refunded']);
+                    app(CreditWallet::class)->execute(
+                        new TransactionDTO(
+                            wallet:      $user->wallet,
+                            type:        'refund',
+                            amount:      $escrow->amount,
+                            reference:   'leave_refund_' . $escrow->id . '_' . uniqid(),
+                            description: "Refund for leaving game #{$lockedGame->id}",
+                        )
+                    );
+                }
             }
 
             // Remove player from game
@@ -62,6 +66,15 @@ class LeaveGameTable
                 $lockedGame->firebase_room_id,
                 $user->id
             );
+
+            // Reset start countdown if remaining players drop below minimum
+            if (! $lockedGame->hasEnoughPlayersToStart() && $lockedGame->can_start_at !== null) {
+                $lockedGame->update(['can_start_at' => null]);
+                $this->firebaseService->setCanStartAt(
+                    $lockedGame->firebase_room_id,
+                    null,
+                );
+            }
         });
     }
 }

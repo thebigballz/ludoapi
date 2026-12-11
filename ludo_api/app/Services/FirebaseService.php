@@ -13,13 +13,21 @@ class FirebaseService
     // Room management
     // -------------------------------------------------------
 
-    public function createRoom(int $gameId, string $roomId, float $stakeAmount): void
-    {
+    public function createRoom(
+        int $gameId,
+        string $roomId,
+        float $stakeAmount,
+        int $minPlayers = 2,
+        int $maxPlayers = 4,
+    ): void {
         $this->roomRef($roomId)->set([
             'meta' => [
                 'game_id'      => $gameId,
                 'status'       => 'waiting',
                 'stake_amount' => $stakeAmount,
+                'min_players'  => $minPlayers,
+                'max_players'  => $maxPlayers,
+                'can_start_at' => null,
                 'created_at'   => $this->timestamp(),
             ],
             'players' => [],
@@ -80,6 +88,9 @@ class FirebaseService
             ]);
         } else {
             $playerRef->update([
+                'user_id'      => $userId,
+                'name'         => $name,
+                'color'        => $color,
                 'is_connected' => true,
                 'last_seen'    => $this->timestamp(),
             ]);
@@ -108,10 +119,18 @@ class FirebaseService
             ->remove();
     }
 
+    public function setCanStartAt(string $roomId, ?int $canStartAtMs): void
+    {
+        $this->roomRef($roomId)
+            ->getChild('meta/can_start_at')
+            ->set($canStartAtMs);
+    }
+
     public function startRoom(string $roomId, int $firstPlayerUserId): void
     {
         $this->roomRef($roomId)->update([
             'meta/status'        => 'active',
+            'meta/can_start_at'  => null,
             'state/phase'        => 'rolling',
             'state/current_turn' => "user_{$firstPlayerUserId}",
             'state/turn_number'  => 1,
