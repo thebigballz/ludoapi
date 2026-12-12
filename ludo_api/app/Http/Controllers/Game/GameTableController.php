@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\Actions\CancelGame;
 use App\Domain\Game\Actions\CreateGameTable;
+use App\Domain\Game\Actions\ExitGameTable;
 use App\Domain\Game\Actions\JoinGameTable;
 use App\Domain\Game\Actions\LeaveGameTable;
 use App\Domain\Game\Actions\MovePawn;
@@ -30,6 +31,7 @@ class GameTableController extends Controller
         private readonly CreateGameTable  $createGameTable,
         private readonly JoinGameTable    $joinGameTable,
         private readonly LeaveGameTable   $leaveGameTable,
+        private readonly ExitGameTable    $exitGameTable,
         private readonly CancelGame       $cancelGame,
         private readonly RollDice         $rollDice,
         private readonly MovePawn         $movePawn,
@@ -91,6 +93,20 @@ class GameTableController extends Controller
         }
 
         return response()->json(['message' => 'Left table successfully.']);
+    }
+
+    public function exit(Request $request, Game $game): JsonResponse
+    {
+        try {
+            $this->exitGameTable->execute($game, $request->user());
+        } catch (InvalidGameStateException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Successfully exited active game. Stake forfeited.',
+            'game'    => new GameResource($game->fresh()->load('players')),
+        ]);
     }
 
     public function cancel(Request $request, Game $game): JsonResponse

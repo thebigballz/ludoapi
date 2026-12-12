@@ -119,6 +119,16 @@ class FirebaseService
             ->remove();
     }
 
+    /**
+     * Update player status in Firebase room (used during forfeit)
+     */
+    public function updatePlayerInRoom(string $roomId, int $userId, array $data): void
+    {
+        $this->roomRef($roomId)
+            ->getChild("players/user_{$userId}")
+            ->update($data);
+    }
+
     public function setCanStartAt(string $roomId, ?int $canStartAtMs): void
     {
         $this->roomRef($roomId)

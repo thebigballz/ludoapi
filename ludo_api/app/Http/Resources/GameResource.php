@@ -8,6 +8,17 @@ class GameResource extends JsonResource
 {
     public function toArray($request): array
     {
+        // Include players and their status
+        $players = $this->whenLoaded('players', fn () =>
+            $this->players->map(fn ($p) => [
+                'user_id'        => $p->user_id,
+                'color'          => $p->color,
+                'result'         => $p->result,
+                'status'         => $p->status,
+                'pawn_positions' => $p->pawn_positions,
+            ])
+        );
+
         return [
             'id'                   => $this->id,
             'firebase_room_id'     => $this->firebase_room_id,
@@ -26,14 +37,7 @@ class GameResource extends JsonResource
             'can_start_at_ms'      => $this->can_start_at?->getTimestampMs(),
             'started_at'           => $this->started_at?->toDateTimeString(),
             'ended_at'             => $this->ended_at?->toDateTimeString(),
-            'players'              => $this->whenLoaded('players', fn () =>
-                $this->players->map(fn ($p) => [
-                    'user_id'        => $p->user_id,
-                    'color'          => $p->color,
-                    'result'         => $p->result,
-                    'pawn_positions' => $p->pawn_positions,
-                ])
-            ),
+            'players'              => $players,
         ];
     }
 }

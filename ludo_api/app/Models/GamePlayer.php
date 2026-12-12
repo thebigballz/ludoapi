@@ -10,6 +10,7 @@ class GamePlayer extends Model
         'game_id',
         'user_id',
         'color',
+        'status',
         'result',
         'final_position',
         'pawn_positions',
