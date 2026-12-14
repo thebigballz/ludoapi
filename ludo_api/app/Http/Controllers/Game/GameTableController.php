@@ -41,7 +41,15 @@ class GameTableController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $tables = Game::where('status', 'waiting')
+        $user = $request->user();
+
+        $tables = Game::where(function ($query) use ($user) {
+                $query->where('status', 'waiting')
+                    ->orWhere(function ($q) use ($user) {
+                        $q->where('status', 'active')
+                            ->whereHas('players', fn ($p) => $p->where('user_id', $user->id));
+                    });
+            })
             ->when($request->stake_amount, fn ($q) =>
                 $q->where('stake_amount', $request->stake_amount)
             )

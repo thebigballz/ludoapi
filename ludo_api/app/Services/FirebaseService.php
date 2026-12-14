@@ -22,13 +22,14 @@ class FirebaseService
     ): void {
         $this->roomRef($roomId)->set([
             'meta' => [
-                'game_id'      => $gameId,
-                'status'       => 'waiting',
-                'stake_amount' => $stakeAmount,
-                'min_players'  => $minPlayers,
-                'max_players'  => $maxPlayers,
-                'can_start_at' => null,
-                'created_at'   => $this->timestamp(),
+                'game_id'              => $gameId,
+                'status'               => 'waiting',
+                'stake_amount'         => (float) $stakeAmount,
+                'platform_fee_percent' => (float) config('ludo.platform_fee_percent', 18),
+                'min_players'          => $minPlayers,
+                'max_players'          => $maxPlayers,
+                'can_start_at'         => null,
+                'created_at'           => $this->timestamp(),
             ],
             'players' => [],
             'state'   => [
@@ -136,15 +137,21 @@ class FirebaseService
             ->set($canStartAtMs);
     }
 
-    public function startRoom(string $roomId, int $firstPlayerUserId): void
+    public function startRoom(string $roomId, int $firstPlayerUserId, ?float $platformFee = null): void
     {
-        $this->roomRef($roomId)->update([
+        $updateData = [
             'meta/status'        => 'active',
             'meta/can_start_at'  => null,
             'state/phase'        => 'rolling',
             'state/current_turn' => "user_{$firstPlayerUserId}",
             'state/turn_number'  => 1,
-        ]);
+        ];
+
+        if ($platformFee !== null) {
+            $updateData['meta/platform_fee'] = (float) $platformFee;
+        }
+
+        $this->roomRef($roomId)->update($updateData);
     }
 
     public function updateRoomStatus(string $roomId, string $status): void

@@ -78,6 +78,7 @@ class StartGame
             $this->firebaseService->startRoom(
                 $game->firebase_room_id,
                 $firstPlayer->user_id,
+                $platformFee,
             );
 
             return $game->fresh(['players']);
