@@ -43,6 +43,7 @@ class ColorAssignmentTest extends TestCase
                 });
             $mock->shouldReceive('setCanStartAt')->zeroOrMoreTimes();
             $mock->shouldReceive('startRoom')->once();
+            $mock->shouldReceive('createRoom')->zeroOrMoreTimes();
         });
 
         $game = Game::factory()->create([

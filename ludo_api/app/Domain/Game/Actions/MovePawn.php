@@ -30,6 +30,7 @@ class MovePawn
     public function __construct(
         private readonly FirebaseService $firebaseService,
         private readonly ReleaseEscrow $releaseEscrow,
+        private readonly ReplenishWaitingTables $replenishWaitingTables,
     ) {}
 
     /**
@@ -180,6 +181,7 @@ class MovePawn
                 $this->releaseEscrow->execute($game->fresh(), $user->wallet);
                 FlagSuspiciousAccount::dispatch($user->id);
                 $this->firebaseService->setWinner($game->firebase_room_id, $user->id);
+                $this->replenishWaitingTables->execute();
             } else {
                 $extraTurn = $diceRoll === 6 || count($captured) > 0;
                 $nextPlayer = $extraTurn

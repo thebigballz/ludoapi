@@ -34,12 +34,12 @@ class ReleaseEscrow
             }
 
             $escrows = GameEscrow::where('game_id', $lockedGame->id)
-                ->where('status', 'held')
+                ->whereIn('status', ['held', 'forfeited'])
                 ->lockForUpdate()
                 ->get();
 
             if ($escrows->isEmpty()) {
-                throw new InvalidGameStateException('No held escrow remains for this game.');
+                throw new InvalidGameStateException('No held or forfeited escrow remains for this game.');
             }
 
             $totalPot = $escrows->sum(
@@ -53,7 +53,7 @@ class ReleaseEscrow
             }
 
             $updated = GameEscrow::where('game_id', $lockedGame->id)
-                ->where('status', 'held')
+                ->whereIn('status', ['held', 'forfeited'])
                 ->update(['status' => 'released']);
 
             if ($updated !== $escrows->count()) {

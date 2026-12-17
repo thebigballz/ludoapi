@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('wallet_id')->constrained()->cascadeOnDelete();
             $table->foreignId('game_id')->constrained()->cascadeOnDelete();
             $table->decimal('amount', 10, 2);
-            $table->enum('status', ['held', 'released', 'refunded'])->default('held');
+            $table->string('status')->default('held');
             $table->timestamps();
         });
     }

@@ -18,6 +18,7 @@ class ExitGameTable
         private readonly FirebaseService $firebaseService,
         private readonly ForfeitPlayer   $forfeitPlayer,
         private readonly CreditWallet    $creditWallet,
+        private readonly ReplenishWaitingTables $replenishWaitingTables,
     ) {}
 
     /**
@@ -72,11 +73,17 @@ class ExitGameTable
                     ));
                 }
 
-                // Update game
+                // Update game and player results
                 $lockedGame->update([
                     'status' => 'finished',
                     'winner_id' => $remainingPlayer->user_id,
                 ]);
+
+                $lockedGame->players()->each(function ($p) use ($remainingPlayer) {
+                    $p->update([
+                        'result' => $p->user_id === $remainingPlayer->user_id ? 'winner' : 'loser',
+                    ]);
+                });
 
                 $this->firebaseService->setWinner(
                     $lockedGame->firebase_room_id,
@@ -84,5 +91,8 @@ class ExitGameTable
                 );
             }
         });
+
+        // Ensure a waiting table is available in the lobby for this stake tier
+        $this->replenishWaitingTables->execute();
     }
 }

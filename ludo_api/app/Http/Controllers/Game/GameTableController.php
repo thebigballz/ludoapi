@@ -22,25 +22,30 @@ use App\Http\Requests\Game\JoinTableRequest;
 use App\Http\Requests\Game\MovePawnRequest;
 use App\Http\Resources\GameResource;
 use App\Models\Game;
+use App\Domain\Game\Actions\ReplenishWaitingTables;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class GameTableController extends Controller
 {
     public function __construct(
-        private readonly CreateGameTable  $createGameTable,
-        private readonly JoinGameTable    $joinGameTable,
-        private readonly LeaveGameTable   $leaveGameTable,
-        private readonly ExitGameTable    $exitGameTable,
-        private readonly CancelGame       $cancelGame,
-        private readonly RollDice         $rollDice,
-        private readonly MovePawn         $movePawn,
-        private readonly SkipTurn         $skipTurn,
-        private readonly StartGame        $startGame,
+        private readonly CreateGameTable        $createGameTable,
+        private readonly JoinGameTable          $joinGameTable,
+        private readonly LeaveGameTable         $leaveGameTable,
+        private readonly ExitGameTable          $exitGameTable,
+        private readonly CancelGame             $cancelGame,
+        private readonly RollDice               $rollDice,
+        private readonly MovePawn               $movePawn,
+        private readonly SkipTurn               $skipTurn,
+        private readonly StartGame              $startGame,
+        private readonly ReplenishWaitingTables $replenishWaitingTables,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
+        // Ensure waiting tables exist for all stake tiers
+        $this->replenishWaitingTables->execute();
+
         $user = $request->user();
 
         $tables = Game::where(function ($query) use ($user) {

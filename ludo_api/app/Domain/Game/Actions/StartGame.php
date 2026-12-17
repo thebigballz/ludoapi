@@ -11,6 +11,7 @@ class StartGame
 {
     public function __construct(
         private readonly FirebaseService $firebaseService,
+        private readonly ReplenishWaitingTables $replenishWaitingTables,
     ) {}
 
     /**
@@ -21,7 +22,7 @@ class StartGame
      */
     public function execute(Game $game): Game
     {
-        return DB::transaction(function () use ($game) {
+        $startedGame = DB::transaction(function () use ($game) {
             $game = Game::whereKey($game->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -83,5 +84,10 @@ class StartGame
 
             return $game->fresh(['players']);
         });
+
+        // Ensure a waiting table is available in the lobby for this stake tier
+        $this->replenishWaitingTables->execute();
+
+        return $startedGame;
     }
 }

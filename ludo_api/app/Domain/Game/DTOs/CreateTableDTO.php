@@ -5,8 +5,8 @@ namespace App\Domain\Game\DTOs;
 readonly class CreateTableDTO
 {
     public function __construct(
-        public int $userId,
-        public float $stakeAmount,
+        public ?int $userId = null,
+        public float $stakeAmount = 0.0,
         public int $minPlayers = 2,
         public int $maxPlayers = 4,
     ) {}

@@ -9,6 +9,7 @@ use App\Http\Controllers\Wallet\WalletController;
 use App\Http\Controllers\Wallet\WithdrawalController;
 use App\Http\Controllers\Leaderboard\LeaderboardController;
 use App\Http\Controllers\Auth\FirebaseTokenController;
+use App\Http\Controllers\Auth\UserController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AdminGameController;
 use App\Http\Controllers\Admin\AdminWithdrawalController;
@@ -22,6 +23,8 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware(['auth:sanctum', 'banned'])->group(function () {
 
+        Route::get('/auth/me',      [UserController::class, 'me']);
+        Route::post('/auth/kyc',     [UserController::class, 'kyc']);
         Route::post('/auth/logout', LogoutController::class);
         Route::get('/leaderboard', [LeaderboardController::class, 'index']);
         Route::post('/auth/firebase-token', FirebaseTokenController::class);
