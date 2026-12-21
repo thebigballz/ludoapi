@@ -42,16 +42,19 @@ class AdminUserController extends Controller
         ]);
     }
 
-    public function toggleBan(User $user): JsonResponse
+    public function toggleBan(User $user): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         if ($user->is_admin) {
+            if (request()->header('X-Inertia')) return back()->with('error', 'Cannot ban another admin.');
             return response()->json(['message' => 'Cannot ban another admin.'], 422);
         }
 
         $user->update(['is_banned' => ! $user->is_banned]);
+        $msg = $user->is_banned ? 'User banned.' : 'User unbanned.';
 
+        if (request()->header('X-Inertia')) return back()->with('success', $msg);
         return response()->json([
-            'message' => $user->is_banned ? 'User banned.' : 'User unbanned.',
+            'message' => $msg,
             'user'    => $user,
         ]);
     }

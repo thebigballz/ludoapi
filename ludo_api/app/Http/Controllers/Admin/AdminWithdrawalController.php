@@ -46,13 +46,15 @@ class AdminWithdrawalController extends Controller
     // Re-fires a pending/failed B2C request with Safaricom.
     // Does NOT touch the wallet — the debit already happened
     // up front in InitiateB2cPayout.
-    public function approve(MpesaTransaction $withdrawal): JsonResponse
+    public function approve(MpesaTransaction $withdrawal): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         if ($withdrawal->type !== 'b2c') {
+            if (request()->header('X-Inertia')) return back()->with('error', 'Not a withdrawal.');
             return response()->json(['message' => 'Not a withdrawal.'], 422);
         }
 
         if ($withdrawal->status === 'success') {
+            if (request()->header('X-Inertia')) return back()->with('error', 'Already paid out.');
             return response()->json(['message' => 'Already paid out.'], 422);
         }
 
@@ -68,6 +70,7 @@ class AdminWithdrawalController extends Controller
                 'error'         => $e->getMessage(),
             ]);
 
+            if (request()->header('X-Inertia')) return back()->with('error', 'Failed to contact M-Pesa: ' . $e->getMessage());
             return response()->json(['message' => 'Failed to contact M-Pesa: ' . $e->getMessage()], 502);
         }
 
@@ -76,14 +79,14 @@ class AdminWithdrawalController extends Controller
             'merchant_request_id' => $response['ConversationID'] ?? $withdrawal->merchant_request_id,
         ]);
 
+        if (request()->header('X-Inertia')) return back()->with('success', 'Payout re-queued with M-Pesa.');
         return response()->json(['message' => 'Payout re-queued with M-Pesa.']);
     }
 
-    // Rejects a pending withdrawal and refunds the wallet, since the
-    // debit already happened up front in InitiateB2cPayout.
-    public function reject(MpesaTransaction $withdrawal): JsonResponse
+    public function reject(MpesaTransaction $withdrawal): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         if ($withdrawal->status !== 'pending') {
+            if (request()->header('X-Inertia')) return back()->with('error', 'Only pending withdrawals can be rejected.');
             return response()->json(['message' => 'Only pending withdrawals can be rejected.'], 422);
         }
 
@@ -99,6 +102,7 @@ class AdminWithdrawalController extends Controller
             ));
         });
 
+        if (request()->header('X-Inertia')) return back()->with('success', 'Withdrawal rejected and wallet refunded.');
         return response()->json(['message' => 'Withdrawal rejected and wallet refunded.']);
     }
 }

@@ -15,7 +15,7 @@ class MovePawn
 {
     private const HOME = -1;
     private const HOME_COLUMN_START = 51;
-    private const FINISHED = 57;
+    private const FINISHED = 56;
     private const TRACK_LENGTH = 52;
 
     private const ENTRY_OFFSETS = [
@@ -160,7 +160,7 @@ class MovePawn
                 $to,
             );
 
-            $won = count(array_filter($positions, fn (int $position) => $position === self::FINISHED)) === 4;
+            $won = count(array_filter($positions, fn (int $position) => (int)$position >= self::FINISHED)) >= 4;
 
             if ($won) {
                 $game->update([

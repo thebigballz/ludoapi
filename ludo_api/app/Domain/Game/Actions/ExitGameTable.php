@@ -31,6 +31,10 @@ class ExitGameTable
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if (in_array($lockedGame->status, ['finished', 'cancelled'])) {
+                return;
+            }
+
             if ($lockedGame->status !== 'active') {
                 throw new InvalidGameStateException(
                     'Cannot exit a game that is not active. Use leave instead.'

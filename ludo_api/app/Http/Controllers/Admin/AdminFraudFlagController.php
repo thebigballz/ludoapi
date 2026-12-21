@@ -36,7 +36,7 @@ class AdminFraudFlagController extends Controller
         ]);
     }
 
-    public function resolve(Request $request, FraudFlag $flag): JsonResponse
+    public function resolve(Request $request, FraudFlag $flag): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         $request->validate([
             'action' => ['required', 'in:clear,ban'],
@@ -52,6 +52,7 @@ class AdminFraudFlagController extends Controller
             $flag->user->update(['is_banned' => true]);
         }
 
+        if ($request->header('X-Inertia')) return back()->with('success', 'Flag resolved.');
         return response()->json(['message' => 'Flag resolved.', 'flag' => $flag->fresh()]);
     }
 }

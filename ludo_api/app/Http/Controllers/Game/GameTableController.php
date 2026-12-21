@@ -67,11 +67,15 @@ class GameTableController extends Controller
         ]);
     }
 
-    public function create(CreateTableRequest $request): JsonResponse
+    public function create(CreateTableRequest $request): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         $game = $this->createGameTable->execute(
             CreateTableDTO::fromRequest($request->validated(), $request->user()->id)
         );
+
+        if ($request->header('X-Inertia')) {
+            return back()->with('success', 'Table created successfully.');
+        }
 
         return response()->json([
             'message' => 'Table created successfully.',
@@ -122,12 +126,19 @@ class GameTableController extends Controller
         ]);
     }
 
-    public function cancel(Request $request, Game $game): JsonResponse
+    public function cancel(Request $request, Game $game): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         try {
             $this->cancelGame->execute($game);
         } catch (InvalidGameStateException $e) {
+            if ($request->header('X-Inertia')) {
+                return back()->with('error', $e->getMessage());
+            }
             return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        if ($request->header('X-Inertia')) {
+            return back()->with('success', 'Game cancelled and stakes refunded.');
         }
 
         return response()->json(['message' => 'Game cancelled and stakes refunded.']);
@@ -203,7 +214,8 @@ class GameTableController extends Controller
     public function skip(Request $request, Game $game): JsonResponse
     {
         try {
-            $game = $this->skipTurn->execute($game, $request->user());
+            $forceTimeout = $request->boolean('force_timeout');
+            $game = $this->skipTurn->execute($game, $request->user(), $forceTimeout);
         } catch (InvalidGameStateException $e) {
             return response()->json([
                 'message' => $e->getMessage(),
@@ -211,7 +223,7 @@ class GameTableController extends Controller
         }
 
         return response()->json([
-            'message' => 'Turn skipped because no legal move was available.',
+            'message' => 'Turn skipped successfully.',
             'game' => new GameResource($game),
         ]);
     }

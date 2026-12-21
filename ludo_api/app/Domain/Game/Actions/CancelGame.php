@@ -5,11 +5,15 @@ namespace App\Domain\Game\Actions;
 use App\Domain\Game\Exceptions\InvalidGameStateException;
 use App\Domain\Wallet\Actions\RefundEscrow;
 use App\Models\Game;
+use App\Services\FirebaseService;
 use Illuminate\Support\Facades\DB;
 
 class CancelGame
 {
-    public function __construct(private readonly RefundEscrow $refundEscrow) {}
+    public function __construct(
+        private readonly RefundEscrow $refundEscrow,
+        private readonly FirebaseService $firebaseService,
+    ) {}
 
     /**
      * @throws InvalidGameStateException
@@ -30,7 +34,7 @@ class CancelGame
 
             $this->refundEscrow->execute($game);
 
-            app(FirebaseService::class)->updateRoomStatus(
+            $this->firebaseService->updateRoomStatus(
                 $game->firebase_room_id,
                 'cancelled'
             );
@@ -38,4 +42,4 @@ class CancelGame
             return $game->fresh();
         });
     }
-}    
+}

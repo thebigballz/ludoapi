@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class SkipTurn
 {
     private const HOME = -1;
-    private const FINISHED = 57;
+    private const FINISHED = 56;
 
     public function __construct(
         private readonly FirebaseService $firebaseService,
@@ -25,9 +25,9 @@ class SkipTurn
      *
      * @throws InvalidGameStateException
      */
-    public function execute(Game $game, User $user): Game
+    public function execute(Game $game, User $user, bool $forceTimeout = false): Game
     {
-        return DB::transaction(function () use ($game, $user) {
+        return DB::transaction(function () use ($game, $user, $forceTimeout) {
             $game = Game::whereKey($game->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -44,13 +44,15 @@ class SkipTurn
                 throw new InvalidGameStateException('It is not your turn.');
             }
 
-            if ($game->phase !== 'moving') {
-                throw new InvalidGameStateException('The game is not currently accepting a turn skip.');
-            }
+            if (! $forceTimeout) {
+                if ($game->phase !== 'moving') {
+                    throw new InvalidGameStateException('The game is not currently accepting a turn skip.');
+                }
 
-            $diceRoll = (int) $game->dice_roll;
-            if ($diceRoll < 1 || $diceRoll > 6) {
-                throw new InvalidGameStateException('No valid dice roll is available.');
+                $diceRoll = (int) $game->dice_roll;
+                if ($diceRoll < 1 || $diceRoll > 6) {
+                    throw new InvalidGameStateException('No valid dice roll is available.');
+                }
             }
 
             $players = $game->players()
@@ -63,8 +65,10 @@ class SkipTurn
                 throw new InvalidGameStateException('You are not a player in this game.');
             }
 
-            if ($this->hasLegalMove($player, $diceRoll)) {
-                throw new InvalidGameStateException('A legal pawn move is available.');
+            if (! $forceTimeout && (int) $game->dice_roll > 0) {
+                if ($this->hasLegalMove($player, (int) $game->dice_roll)) {
+                    throw new InvalidGameStateException('A legal pawn move is available.');
+                }
             }
 
             $nextPlayer = $this->nextPlayer($players, $player);
