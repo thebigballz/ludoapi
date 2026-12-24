@@ -168,6 +168,7 @@ class MovePawn
                     'winner_id' => $user->id,
                     'phase' => 'finished',
                     'dice_roll' => null,
+                    'turn_deadline_at' => null,
                     'state_version' => $game->state_version + 1,
                     'ended_at' => now(),
                 ]);
@@ -187,12 +188,16 @@ class MovePawn
                 $nextPlayer = $extraTurn
                     ? $player
                     : $this->nextPlayer($players, $player);
+                $turnDeadline = now()
+                    ->addSeconds((int) config('ludo.turn_timeout_seconds', 30))
+                    ->startOfSecond();
 
                 $game->update([
                     'current_turn_user_id' => $nextPlayer->user_id,
                     'turn_number' => $extraTurn ? $game->turn_number : $game->turn_number + 1,
                     'phase' => 'rolling',
                     'dice_roll' => null,
+                    'turn_deadline_at' => $turnDeadline,
                     'state_version' => $game->state_version + 1,
                 ]);
 
@@ -200,6 +205,7 @@ class MovePawn
                     $game->firebase_room_id,
                     $nextPlayer->user_id,
                     $game->turn_number,
+                    $turnDeadline->getTimestampMs(),
                 );
             }
 

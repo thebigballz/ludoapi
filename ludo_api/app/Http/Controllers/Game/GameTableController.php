@@ -215,11 +215,15 @@ class GameTableController extends Controller
     {
         try {
             $forceTimeout = $request->boolean('force_timeout');
-            $game = $this->skipTurn->execute($game, $request->user(), $forceTimeout);
+            $turnNumber = $request->has('turn_number')
+                ? $request->integer('turn_number')
+                : null;
+            $game = $this->skipTurn->execute($game, $request->user(), $forceTimeout, $turnNumber);
         } catch (InvalidGameStateException $e) {
+            $status = $e->getCode() === 409 ? 409 : 422;
             return response()->json([
                 'message' => $e->getMessage(),
-            ], 422);
+            ], $status);
         }
 
         return response()->json([

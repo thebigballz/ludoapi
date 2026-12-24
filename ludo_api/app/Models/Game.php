@@ -23,6 +23,7 @@ use HasFactory;
         'dice_roll',
         'state_version',
         'can_start_at',
+        'turn_deadline_at',
         'started_at',
         'ended_at',
     ];
@@ -37,8 +38,9 @@ use HasFactory;
             'turn_number'   => 'integer',
             'dice_roll'     => 'integer',
             'state_version' => 'integer',
-            'can_start_at'  => 'datetime',
-            'started_at'    => 'datetime',
+            'can_start_at'     => 'datetime',
+            'turn_deadline_at' => 'datetime',
+            'started_at'       => 'datetime',
             'ended_at'      => 'datetime',
         ];
     }

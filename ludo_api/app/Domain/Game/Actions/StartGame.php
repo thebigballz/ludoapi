@@ -64,6 +64,10 @@ class StartGame
                 2
             );
 
+            $turnDeadline = now()
+                ->addSeconds((int) config('ludo.turn_timeout_seconds', 30))
+                ->startOfSecond();
+
             $game->update([
                 'status'               => 'active',
                 'platform_fee'         => $platformFee,
@@ -73,6 +77,7 @@ class StartGame
                 'dice_roll'            => null,
                 'state_version'        => 1,
                 'can_start_at'         => null,
+                'turn_deadline_at'     => $turnDeadline,
                 'started_at'           => now(),
             ]);
 
@@ -80,6 +85,7 @@ class StartGame
                 $game->firebase_room_id,
                 $firstPlayer->user_id,
                 $platformFee,
+                $turnDeadline->getTimestampMs(),
             );
 
             return $game->fresh(['players']);

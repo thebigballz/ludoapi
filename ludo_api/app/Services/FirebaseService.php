@@ -137,10 +137,14 @@ class FirebaseService
             ->set($canStartAtMs);
     }
 
-    public function startRoom(string $roomId, int $firstPlayerUserId, ?float $platformFee = null): void
-    {
-        $turnTimeoutMs = ((int) config('ludo.turn_timeout', 30)) * 1000;
-        $deadlineMs = $this->timestamp() + $turnTimeoutMs;
+    public function startRoom(
+        string $roomId,
+        int $firstPlayerUserId,
+        ?float $platformFee = null,
+        ?int $turnDeadlineMs = null,
+    ): void {
+        $turnTimeoutMs = ((int) config('ludo.turn_timeout_seconds', 30)) * 1000;
+        $deadlineMs = $turnDeadlineMs ?? ($this->timestamp() + $turnTimeoutMs);
 
         $updateData = [
             'meta/status'         => 'active',
@@ -207,10 +211,14 @@ class FirebaseService
             ]);
     }
 
-    public function advanceTurn(string $roomId, int $nextPlayerUserId, int $turnNumber): void
-    {
-        $turnTimeoutMs = ((int) config('ludo.turn_timeout', 30)) * 1000;
-        $deadlineMs = $this->timestamp() + $turnTimeoutMs;
+    public function advanceTurn(
+        string $roomId,
+        int $nextPlayerUserId,
+        int $turnNumber,
+        ?int $turnDeadlineMs = null,
+    ): void {
+        $turnTimeoutMs = ((int) config('ludo.turn_timeout_seconds', 30)) * 1000;
+        $deadlineMs = $turnDeadlineMs ?? ($this->timestamp() + $turnTimeoutMs);
 
         $this->roomRef($roomId)->update([
             'state/current_turn'  => "user_{$nextPlayerUserId}",

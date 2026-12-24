@@ -20,14 +20,19 @@ class SkipTurn
     ) {}
 
     /**
-     * Advance the current turn only when the authoritative dice roll
-     * leaves the player with no legal pawn move.
+     * Advance the current turn when the authoritative dice roll leaves the
+     * player with no legal pawn move, or when the server-side turn deadline
+     * has elapsed (in which case any active player in the game may trigger it).
      *
      * @throws InvalidGameStateException
      */
-    public function execute(Game $game, User $user, bool $forceTimeout = false): Game
-    {
-        return DB::transaction(function () use ($game, $user, $forceTimeout) {
+    public function execute(
+        Game $game,
+        User $user,
+        bool $forceTimeout = false,
+        ?int $expectedTurnNumber = null,
+    ): Game {
+        return DB::transaction(function () use ($game, $user, $forceTimeout, $expectedTurnNumber) {
             $game = Game::whereKey($game->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -40,11 +45,22 @@ class SkipTurn
                 throw new InvalidGameStateException('You are not a player in this game.');
             }
 
-            if ($game->current_turn_user_id !== $user->id) {
-                throw new InvalidGameStateException('It is not your turn.');
+            if ($expectedTurnNumber !== null && (int) $game->turn_number !== $expectedTurnNumber) {
+                throw new InvalidGameStateException('This turn has already ended.', 409);
             }
 
-            if (! $forceTimeout) {
+            if ($forceTimeout) {
+                $deadline = $game->turn_deadline_at
+                    ?? $game->updated_at?->copy()->addSeconds((int) config('ludo.turn_timeout_seconds', 30));
+
+                if ($deadline !== null && now()->lt($deadline)) {
+                    throw new InvalidGameStateException('The turn timer has not expired yet.', 409);
+                }
+            } else {
+                if ($game->current_turn_user_id !== $user->id) {
+                    throw new InvalidGameStateException('It is not your turn.');
+                }
+
                 if ($game->phase !== 'moving') {
                     throw new InvalidGameStateException('The game is not currently accepting a turn skip.');
                 }
@@ -60,9 +76,10 @@ class SkipTurn
                 ->lockForUpdate()
                 ->get();
 
-            $player = $players->firstWhere('user_id', $user->id);
+            $targetUserId = $forceTimeout ? $game->current_turn_user_id : $user->id;
+            $player = $players->firstWhere('user_id', $targetUserId);
             if (! $player) {
-                throw new InvalidGameStateException('You are not a player in this game.');
+                throw new InvalidGameStateException('The current turn player could not be found.');
             }
 
             if (! $forceTimeout && (int) $game->dice_roll > 0) {
@@ -72,11 +89,16 @@ class SkipTurn
             }
 
             $nextPlayer = $this->nextPlayer($players, $player);
+            $turnDeadline = now()
+                ->addSeconds((int) config('ludo.turn_timeout_seconds', 30))
+                ->startOfSecond();
+
             $game->update([
                 'current_turn_user_id' => $nextPlayer->user_id,
                 'turn_number' => $game->turn_number + 1,
                 'phase' => 'rolling',
                 'dice_roll' => null,
+                'turn_deadline_at' => $turnDeadline,
                 'state_version' => $game->state_version + 1,
             ]);
 
@@ -84,6 +106,7 @@ class SkipTurn
                 $game->firebase_room_id,
                 $nextPlayer->user_id,
                 $game->turn_number,
+                $turnDeadline->getTimestampMs(),
             );
 
             return $game->fresh(['players']);
