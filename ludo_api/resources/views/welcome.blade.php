@@ -52,11 +52,8 @@
             </div>
 
             <nav class="flex items-center gap-4 sm:gap-6">
-                <a href="#features" class="text-sm font-medium text-slate-400 hover:text-white transition-colors hidden sm:block">Features</a>
-                <a href="#how-it-works" class="text-sm font-medium text-slate-400 hover:text-white transition-colors hidden sm:block">How to Play</a>
-                <a href="{{ route('admin.login') }}" class="text-xs font-medium text-slate-400 hover:text-rose-400 transition-colors border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg">
-                    Admin Portal
-                </a>
+                <a href="#features" class="text-sm font-medium text-slate-400 hover:text-white transition-colors">Features</a>
+                <a href="#how-it-works" class="text-sm font-medium text-slate-400 hover:text-white transition-colors">How to Play</a>
             </nav>
         </div>
     </header>
@@ -202,7 +199,6 @@
             <div class="flex items-center gap-6">
                 <a href="#" class="hover:text-slate-400 transition-colors">Privacy Policy</a>
                 <a href="#" class="hover:text-slate-400 transition-colors">Terms of Service</a>
-                <a href="{{ route('admin.login') }}" class="text-slate-400 hover:text-rose-400 transition-colors">Admin Login</a>
             </div>
         </div>
     </footer>
